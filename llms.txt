@@ -1,0 +1,30 @@
+# MipMap 3DGS SOG Tile Viewer
+
+> Browser-based progress monitor and 3D viewer for MipMap 3D Gaussian Splatting (3DGS) SOG LOD tiles.
+
+## Overview
+
+MipMap 3DGS SOG Tile Viewer reads local MipMap reconstruction directories (`result` or `model-gs-sog-tile`) in desktop Chrome or Edge via the File System Access API and Service Worker, and renders Streamed SOG v2 (`lod-meta.json`) tiles using PlayCanvas Engine 2.
+
+## Core Capabilities
+
+- Local directory monitoring: scans `result/task/tiles.json`, `result/3D/model-gs-ply`, and `result/3D/model-gs-sog-tile` every 2.5 seconds and auto-loads completed SOG tiles.
+- Spatial overview: 2D tile footprint minimap and 3D bounding box wireframes for all tiles.
+- 3DGS LOD streaming: renders multi-tile SOG v2 (`lod-meta.json` + WebP chunks) with configurable `lodBaseDistance` and `lodMultiplier`.
+- Camera controls: left-drag orbit, right-drag pan, wheel zoom, double-click visible splat to set pivot center, WASD/QE movement (`Shift` fast, `Alt` slow), `F` show all.
+- UI: automatic Chinese/English language detection with in-page toggle, resizable and collapsible sidebar, responsive desktop/tablet/mobile layout.
+
+## Key Files
+
+- `/index.html`: Main web application entry page.
+- `/css/style.css`: Responsive UI stylesheet.
+- `/js/app.js`: PlayCanvas 3DGS renderer, camera controller, double-click splat picker, and local directory scanner.
+- `/js/i18n.js`: Chinese and English localization dictionary.
+- `/sw.js`: Service Worker that serves local FileSystemDirectoryHandle files at `/__local_tiles__/*`.
+- `/server.mjs`: Optional zero-dependency Node.js local server with SSE live updates.
+- `/edgeone.json`: EdgeOne Pages static hosting header configuration.
+
+## Deployment
+
+- Static hosting (EdgeOne Pages): framework `None`, build command empty, output directory `.`.
+- Source repository: https://github.com/dtpoi/mipmap-sogtileviewer

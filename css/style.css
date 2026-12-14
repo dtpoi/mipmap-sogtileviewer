@@ -23,6 +23,16 @@ html, body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 13px;
 }
+.wechat-share-img {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 400px;
+  height: 400px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
 #canvas-wrap {
   position: fixed;
   inset: 0;

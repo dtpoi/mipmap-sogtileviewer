@@ -3,6 +3,7 @@ const STORAGE_KEY = 'mipmap_sog_lang';
 const MESSAGES = {
   zh: {
     pageTitle: 'MipMap 3DGS SOG Tile 实时预览',
+    metaDesc: '打开本地 MipMap result 或 model-gs-sog-tile 目录，实时查看分块重建进度并预览 3DGS SOG 模型。',
     pickFolderBtn: '选择本地目录',
     pickFolderTitle: '选择本地 MipMap 工程目录',
     noLocalDir: '未选择本地工程目录',
@@ -77,6 +78,7 @@ const MESSAGES = {
   },
   en: {
     pageTitle: 'MipMap 3DGS SOG Tile Live Viewer',
+    metaDesc: 'Open a local MipMap result or model-gs-sog-tile folder to monitor tile progress and preview 3DGS SOG LOD models.',
     pickFolderBtn: 'Open Folder',
     pickFolderTitle: 'Select local MipMap project folder',
     noLocalDir: 'No local project folder selected',
@@ -178,7 +180,21 @@ export function t(key, params) {
 
 export function applyI18nToDOM() {
   document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
-  document.title = t('pageTitle');
+  const title = t('pageTitle');
+  const desc = t('metaDesc');
+  document.title = title;
+
+  const setMeta = (selector, value) => {
+    const el = document.querySelector(selector);
+    if (el) el.setAttribute('content', value);
+  };
+  setMeta('meta[name="description"]', desc);
+  setMeta('meta[itemprop="name"]', title);
+  setMeta('meta[itemprop="description"]', desc);
+  setMeta('meta[property="og:title"]', title);
+  setMeta('meta[property="og:description"]', desc);
+  setMeta('meta[name="twitter:title"]', title);
+  setMeta('meta[name="twitter:description"]', desc);
 
   for (const el of document.querySelectorAll('[data-i18n]')) {
     el.textContent = t(el.dataset.i18n);
