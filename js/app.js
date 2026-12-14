@@ -717,7 +717,7 @@ app.on('update', (dt) => {
     const p = camState.focusMarkerPos;
     const s = Math.max(0.5, camState.smoothDistance * 0.035);
     const alpha = Math.min(1, camState.focusMarkerTimer);
-    const markerColor = new pc.Color(0.22, 0.74, 0.97, alpha);
+    const markerColor = new pc.Color(0.31, 0.49, 1.0, alpha);
     app.drawLines([
       new pc.Vec3(p.x - s, p.y, p.z), new pc.Vec3(p.x + s, p.y, p.z),
       new pc.Vec3(p.x, p.y - s, p.z), new pc.Vec3(p.x, p.y + s, p.z),
