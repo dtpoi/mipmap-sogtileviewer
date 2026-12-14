@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MipMap 3DGS SOG Tile Live Viewer</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="canvas-wrap">
+    <canvas id="app-canvas"></canvas>
+  </div>
+
+  <div id="topbar">
+    <div class="brand">
+      <span id="live-dot" class="live-dot"></span>
+      <span>MipMap 3DGS SOG</span>
+    </div>
+    <button id="btn-pick-folder" class="btn primary" data-i18n="pickFolderBtn" data-i18n-title="pickFolderTitle">选择本地目录</button>
+    <span id="local-dir-label" data-i18n="noLocalDir">未选择本地工程目录</span>
+    <input id="dir-input" class="dir-input server-only" type="text" data-i18n-placeholder="dirPlaceholder" placeholder="model-gs-sog-tile 目录路径" />
+    <button id="btn-set-dir" class="btn primary server-only" data-i18n="switchDirBtn">切换目录</button>
+    <select id="coord-select" class="btn" data-i18n-title="coordTitle">
+      <option value="zup" selected data-i18n="coordZup">Z-Up (-90° X)</option>
+      <option value="yup" data-i18n="coordYup">Y-Up (原始)</option>
+      <option value="zup_flip" data-i18n="coordZupFlip">Z-Up (+90° X)</option>
+      <option value="flip180" data-i18n="coordFlip180">倒置校正 (180° X)</option>
+    </select>
+    <button id="btn-fit" class="btn" data-i18n="fitBtn" data-i18n-title="fitTitle">显示全部 (F)</button>
+    <button id="btn-bounds" class="btn active" data-i18n="boundsBtn" data-i18n-title="boundsTitle">分块线框</button>
+    <button id="btn-lang" class="btn" data-i18n-title="langBtnTitle">EN</button>
+    <button id="btn-toggle-sidebar" class="btn" data-i18n="panelBtn">侧面信息栏</button>
+  </div>
+
+  <div id="welcome-modal">
+    <div class="welcome-card">
+      <button id="btn-welcome-lang" class="btn welcome-lang-btn" data-i18n-title="langBtnTitle">English</button>
+      <h2 data-i18n="welcomeTitle">MipMap 3DGS SOG Tile 实时预览</h2>
+      <p data-i18n-html="welcomeDesc"></p>
+      <div class="welcome-examples" data-i18n-html="welcomeExamples"></div>
+      <button id="btn-welcome-pick" class="big-btn" data-i18n="welcomePickBtn">选择本地 MipMap 目录</button>
+      <div id="welcome-note" class="welcome-note" data-i18n="welcomeNote"></div>
+    </div>
+  </div>
+
+  <div id="engine-banner" data-i18n="engineLoading">正在加载 PlayCanvas 3DGS 引擎...</div>
+
+  <div id="sidebar">
+    <div id="sidebar-resizer" data-i18n-title="resizerTitle"></div>
+    <div class="section">
+      <div class="section-title">
+        <span data-i18n="progressTitle">重建 &amp; SOG 导出进度</span>
+        <span id="pct-text" style="color:#fff;font-size:13px;">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div id="bar-ready" class="progress-ready" style="width:0%"></div>
+        <div id="bar-exporting" class="progress-exporting" style="width:0%"></div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div id="stat-ready" class="stat-val" style="color:var(--green)">0 / 0</div>
+          <div class="stat-label" data-i18n="statReady">SOG 已就绪</div>
+        </div>
+        <div class="stat-card">
+          <div id="stat-size" class="stat-val">0 MB</div>
+          <div class="stat-label" data-i18n="statSize">已输出体积</div>
+        </div>
+        <div class="stat-card">
+          <div id="stat-splats" class="stat-val">0</div>
+          <div class="stat-label" data-i18n="statSplats">高斯点数(LOD0)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span data-i18n="minimapTitle">Tile 空间分布 (点击飞向)</span>
+        <span id="ply-badge" style="color:var(--muted);font-weight:400;"></span>
+      </div>
+      <div id="minimap-wrap">
+        <canvas id="minimap"></canvas>
+        <div id="minimap-tip"></div>
+      </div>
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--green)"></i><span data-i18n="legendLoaded">已加载</span></span>
+        <span><i class="swatch" style="background:var(--cyan)"></i><span data-i18n="legendReady">已就绪</span></span>
+        <span><i class="swatch" style="background:var(--orange)"></i><span data-i18n="legendExporting">写入中</span></span>
+        <span><i class="swatch" style="background:#334155"></i><span data-i18n="legendPending">待生成</span></span>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title"><span data-i18n="settingsTitle">预览设置</span></div>
+      <div class="control-row">
+        <label><input id="chk-autoload" type="checkbox" checked /> <span data-i18n="autoloadLabel">自动加载新完成的 Tile</span></label>
+        <button id="btn-load-all" class="mini-btn" data-i18n="loadAllBtn">全部加载</button>
+      </div>
+      <div class="control-row">
+        <span><span data-i18n="lodBaseDist">LOD 基础距离:</span> <strong id="val-lod-dist">30</strong></span>
+        <input id="rng-lod-dist" type="range" min="2" max="200" step="2" value="30" />
+      </div>
+      <div class="control-row">
+        <span><span data-i18n="lodMult">LOD 倍率:</span> <strong id="val-lod-mult">3.0</strong></span>
+        <input id="rng-lod-mult" type="range" min="1.2" max="6" step="0.2" value="3" />
+      </div>
+      <div class="control-row">
+        <span><span data-i18n="moveSpeed">移动速度:</span> <strong id="val-move-speed">1.0x</strong></span>
+        <input id="rng-move-speed" type="range" min="0.2" max="5" step="0.2" value="1" />
+      </div>
+    </div>
+
+    <div class="section" style="padding-bottom:6px;border-bottom:none;">
+      <div class="section-title" style="margin-bottom:6px;">
+        <span data-i18n="tileListTitle">Tile 列表</span>
+        <span id="loaded-count-label" style="color:var(--green);font-weight:500;">0</span>
+      </div>
+      <div class="filter-tabs">
+        <div class="filter-tab active" data-filter="all" data-i18n="filterAll">全部</div>
+        <div class="filter-tab" data-filter="ready" data-i18n="filterReady">已就绪</div>
+        <div class="filter-tab" data-filter="exporting" data-i18n="filterExporting">写入中</div>
+        <div class="filter-tab" data-filter="pending" data-i18n="filterPending">待生成</div>
+      </div>
+    </div>
+
+    <div id="tile-list"></div>
+  </div>
+
+  <div id="hud">
+    <span><span data-i18n="hudFps">FPS:</span> <strong id="hud-fps">--</strong></span>
+    <span><span data-i18n="hudLoaded">已加载 Tile:</span> <strong id="hud-loaded">0</strong></span>
+    <span data-i18n-html="hudControls"></span>
+  </div>
+
+  <div id="toast-wrap"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
