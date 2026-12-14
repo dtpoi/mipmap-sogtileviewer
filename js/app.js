@@ -40,14 +40,15 @@ function formatCount(n) {
 
 async function loadPlayCanvas() {
   const urls = [
-    'https://cdn.jsdelivr.net/npm/playcanvas@2/build/playcanvas.mjs',
-    'https://unpkg.com/playcanvas@2/build/playcanvas.mjs',
-    'https://esm.sh/playcanvas@2'
+    '../vendor/playcanvas/playcanvas.min.mjs',
+    'https://cdn.jsdelivr.net/npm/playcanvas@2.24.4/build/playcanvas.min.mjs',
+    'https://unpkg.com/playcanvas@2.24.4/build/playcanvas.min.mjs'
   ];
   let lastErr;
   for (const url of urls) {
     try {
-      banner.textContent = t('engineLoadingHost', { host: new URL(url).hostname });
+      const host = new URL(url, import.meta.url).hostname;
+      banner.textContent = t('engineLoadingHost', { host });
       const mod = await import(url);
       return mod;
     } catch (err) {
