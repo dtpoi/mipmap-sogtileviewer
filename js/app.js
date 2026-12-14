@@ -80,6 +80,8 @@ const app = new pc.Application(canvas, {
 });
 app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(pc.RESOLUTION_AUTO);
+app.graphicsDevice.maxPixelRatio = Math.min(2, window.devicePixelRatio || 1);
+app.resizeCanvas();
 window.addEventListener('resize', () => app.resizeCanvas());
 app.start();
 
@@ -95,8 +97,12 @@ app.root.addChild(cameraEntity);
 const sceneRoot = new pc.Entity('sceneRoot');
 app.root.addChild(sceneRoot);
 
-if (app.scene.gsplat && 'enableIds' in app.scene.gsplat) {
-  app.scene.gsplat.enableIds = true;
+if (app.scene.gsplat) {
+  if ('enableIds' in app.scene.gsplat) app.scene.gsplat.enableIds = true;
+  app.scene.gsplat.splatBudget = 6000000;
+  app.scene.gsplat.lodUpdateDistance = 0.25;
+  app.scene.gsplat.lodUpdateAngle = 15;
+  app.scene.gsplat.lodBehindPenalty = 4;
 }
 let gpuPicker = null;
 try {
@@ -485,8 +491,10 @@ let currentSnapshot = null;
 let activeFilter = 'all';
 let showBounds3D = true;
 let hasInitialFit = false;
-let lodBaseDistance = 30;
+let lodBaseDistance = 15;
 let lodMultiplier = 3.0;
+let forceLod0 = false;
+let splatBudgetMillions = 6;
 
 const loadedTiles = new Map();
 
@@ -537,6 +545,8 @@ function loadTile(tile) {
       unified: true,
       lodBaseDistance: lodBaseDistance,
       lodMultiplier: lodMultiplier,
+      lodRangeMin: 0,
+      lodRangeMax: forceLod0 ? 0 : 99,
     });
     sceneRoot.addChild(entity);
     entry.entity = entity;
@@ -1495,6 +1505,37 @@ document.getElementById('btn-load-all').addEventListener('click', () => {
   }
 });
 
+const chkHidpi = document.getElementById('chk-hidpi');
+chkHidpi.addEventListener('change', () => {
+  app.graphicsDevice.maxPixelRatio = chkHidpi.checked ? Math.min(2, window.devicePixelRatio || 1) : 1;
+  app.resizeCanvas();
+});
+
+const rngBudget = document.getElementById('rng-budget');
+const valBudget = document.getElementById('val-budget');
+function applySplatBudget() {
+  const unlimited = forceLod0 || splatBudgetMillions >= 21;
+  if (app.scene.gsplat) {
+    app.scene.gsplat.splatBudget = unlimited ? 0 : splatBudgetMillions * 1000000;
+  }
+  valBudget.textContent = unlimited ? t('budgetUnlimited') : `${splatBudgetMillions}M`;
+}
+rngBudget.addEventListener('input', () => {
+  splatBudgetMillions = parseInt(rngBudget.value, 10);
+  applySplatBudget();
+});
+
+const chkForceLod0 = document.getElementById('chk-force-lod0');
+chkForceLod0.addEventListener('change', () => {
+  forceLod0 = chkForceLod0.checked;
+  for (const entry of loadedTiles.values()) {
+    if (entry.entity?.gsplat) {
+      entry.entity.gsplat.lodRangeMax = forceLod0 ? 0 : 99;
+    }
+  }
+  applySplatBudget();
+});
+
 const rngLodDist = document.getElementById('rng-lod-dist');
 const valLodDist = document.getElementById('val-lod-dist');
 rngLodDist.addEventListener('input', () => {
@@ -1539,6 +1580,7 @@ onLangChange(() => {
   updateHudCounts();
   renderTileList();
   drawMinimap();
+  applySplatBudget();
   if (!localDisplayName) {
     localDirLabel.textContent = t('noLocalDir');
   }

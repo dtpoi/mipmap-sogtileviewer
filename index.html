@@ -116,8 +116,16 @@
         <button id="btn-load-all" class="mini-btn" data-i18n="loadAllBtn">全部加载</button>
       </div>
       <div class="control-row">
-        <span><span data-i18n="lodBaseDist">LOD 基础距离:</span> <strong id="val-lod-dist">30</strong></span>
-        <input id="rng-lod-dist" type="range" min="2" max="200" step="2" value="30" />
+        <label><input id="chk-hidpi" type="checkbox" checked /> <span data-i18n="hidpiLabel">超清分辨率 (HiDPI)</span></label>
+        <label><input id="chk-force-lod0" type="checkbox" /> <span data-i18n="forceLod0Label">强制原始点 (LOD0)</span></label>
+      </div>
+      <div class="control-row">
+        <span><span data-i18n="splatBudgetLabel">渲染点数预算:</span> <strong id="val-budget">6M</strong></span>
+        <input id="rng-budget" type="range" min="1" max="21" step="1" value="6" />
+      </div>
+      <div class="control-row">
+        <span><span data-i18n="lodBaseDist">LOD 基础距离:</span> <strong id="val-lod-dist">15</strong></span>
+        <input id="rng-lod-dist" type="range" min="2" max="200" step="1" value="15" />
       </div>
       <div class="control-row">
         <span><span data-i18n="lodMult">LOD 倍率:</span> <strong id="val-lod-mult">3.0</strong></span>
