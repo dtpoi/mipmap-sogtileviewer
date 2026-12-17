@@ -1,4 +1,5 @@
 import { applyI18nToDOM, onLangChange, t, toggleLang } from './i18n.js';
+import { createCamerasEntity, createPointCloudEntity, detectLocalAtSources, loadLocalAtData } from './at-loader.js';
 
 applyI18nToDOM();
 document.getElementById('btn-lang')?.addEventListener('click', toggleLang);
@@ -87,10 +88,10 @@ app.start();
 
 const cameraEntity = new pc.Entity('camera');
 cameraEntity.addComponent('camera', {
-  clearColor: new pc.Color(0.06, 0.08, 0.12, 1),
+  clearColor: new pc.Color(0, 0, 0, 1),
   fov: 55,
-  nearClip: 0.2,
-  farClip: 50000,
+  nearClip: 0.05,
+  farClip: 25000,
 });
 app.root.addChild(cameraEntity);
 
@@ -399,6 +400,26 @@ async function pickWorldPoint(clientX, clientY) {
     }
   }
 
+  if (candidates.length === 0 && atState.loaded && atState.positions && atState.pointEntity?.enabled) {
+    const pts = atState.positions;
+    const step = Math.max(1, Math.floor(pts.length / 3 / 80000)) * 3;
+    for (let i = 0; i < pts.length; i += step) {
+      localTmp.set(pts[i], pts[i + 1], pts[i + 2]);
+      worldMat.transformPoint(localTmp, worldTmp);
+      const vx = worldTmp.x - camPos.x;
+      const vy = worldTmp.y - camPos.y;
+      const vz = worldTmp.z - camPos.z;
+      const depth = vx * camFwd.x + vy * camFwd.y + vz * camFwd.z;
+      if (depth <= 0.2) continue;
+      cameraEntity.camera.worldToScreen(worldTmp, screenTmp);
+      const dx = screenTmp.x - sx;
+      const dy = screenTmp.y - sy;
+      if (dx * dx + dy * dy <= pickRadiusSq) {
+        candidates.push({ depth, x: worldTmp.x, y: worldTmp.y, z: worldTmp.z });
+      }
+    }
+  }
+
   if (candidates.length > 0) {
 
     candidates.sort((a, b) => a.depth - b.depth);
@@ -497,6 +518,132 @@ let forceLod0 = false;
 let splatBudgetMillions = 6;
 
 const loadedTiles = new Map();
+
+const atPromptModal = document.getElementById('at-prompt-modal');
+const atSourceLabel = document.getElementById('at-source-label');
+const atControlsRow = document.getElementById('at-controls-row');
+const atSlidersWrap = document.getElementById('at-sliders-wrap');
+const chkAtPoints = document.getElementById('chk-at-points');
+const chkAtCameras = document.getElementById('chk-at-cameras');
+const btnAtLoadManual = document.getElementById('btn-at-load-manual');
+const rngAtPointSize = document.getElementById('rng-at-point-size');
+const valAtPointSize = document.getElementById('val-at-point-size');
+const rngAtCamSize = document.getElementById('rng-at-cam-size');
+const valAtCamSize = document.getElementById('val-at-cam-size');
+
+const atState = {
+  source: null,
+  loaded: false,
+  loading: false,
+  promptedForDir: null,
+  pointEntity: null,
+  cameraEntity: null,
+  setPointSizeScale: null,
+  setCameraSizeScale: null,
+  pointSizeScale: 1.0,
+  camSizeScale: 1.0,
+  positions: null,
+  bound: null,
+};
+
+function clearAtScene() {
+  if (atState.pointEntity) {
+    atState.pointEntity.destroy();
+    atState.pointEntity = null;
+  }
+  if (atState.cameraEntity) {
+    atState.cameraEntity.destroy();
+    atState.cameraEntity = null;
+  }
+  atState.loaded = false;
+  atState.loading = false;
+  atState.setPointSizeScale = null;
+  atState.setCameraSizeScale = null;
+  atState.positions = null;
+  atState.bound = null;
+  atState.source = null;
+  atControlsRow.style.display = 'none';
+  atSlidersWrap.style.display = 'none';
+  atPromptModal.classList.remove('show');
+}
+
+async function loadAtPreview() {
+  if (!atState.source || atState.loading || atState.loaded) return;
+  atState.loading = true;
+  atPromptModal.classList.remove('show');
+  btnAtLoadManual.disabled = true;
+  banner.style.display = 'block';
+  banner.style.borderColor = '';
+  banner.style.color = '';
+  banner.textContent = t('atLoading', { pct: 0 });
+
+  try {
+    const data = await loadLocalAtData(atState.source, (pct) => {
+      banner.textContent = t('atLoading', { pct });
+    });
+    if (!data) throw new Error('Empty AT data');
+
+    if (data.pointCount > 0) {
+      const pcRes = createPointCloudEntity(pc, app, data.positions, data.colors, data.bound, atState.pointSizeScale);
+      if (pcRes) {
+        atState.pointEntity = pcRes.entity;
+        atState.setPointSizeScale = pcRes.setPointSizeScale;
+        atState.pointEntity.enabled = chkAtPoints.checked;
+        sceneRoot.addChild(atState.pointEntity);
+      }
+      atState.positions = data.positions;
+    }
+    if (data.cameraCount > 0) {
+      const camRes = createCamerasEntity(pc, app, data.cameras, data.bound, atState.camSizeScale);
+      if (camRes) {
+        atState.cameraEntity = camRes.entity;
+        atState.setCameraSizeScale = camRes.setCameraSizeScale;
+        atState.cameraEntity.enabled = chkAtCameras.checked;
+        sceneRoot.addChild(atState.cameraEntity);
+      }
+    }
+    atState.bound = data.bound;
+    atState.loaded = true;
+    btnAtLoadManual.style.display = 'none';
+    atSlidersWrap.style.display = 'block';
+    showToast(t('atLoadedToast', { points: formatCount(data.pointCount), cameras: data.cameraCount }));
+
+    if (!hasInitialFit && atState.bound) {
+      hasInitialFit = true;
+      fitToLoadedBounds();
+      updateCameraImmediate();
+    }
+  } catch (err) {
+    console.error('AT load error:', err);
+    showToast(t('atLoadFail', { err: err?.message || err }), 4500);
+  } finally {
+    atState.loading = false;
+    btnAtLoadManual.disabled = false;
+    banner.style.display = 'none';
+  }
+}
+
+document.getElementById('btn-at-confirm').addEventListener('click', loadAtPreview);
+document.getElementById('btn-at-cancel').addEventListener('click', () => {
+  atPromptModal.classList.remove('show');
+});
+btnAtLoadManual.addEventListener('click', loadAtPreview);
+chkAtPoints.addEventListener('change', () => {
+  if (atState.pointEntity) atState.pointEntity.enabled = chkAtPoints.checked;
+});
+chkAtCameras.addEventListener('change', () => {
+  if (atState.cameraEntity) atState.cameraEntity.enabled = chkAtCameras.checked;
+});
+rngAtPointSize.addEventListener('input', () => {
+  atState.pointSizeScale = parseFloat(rngAtPointSize.value);
+  valAtPointSize.textContent = atState.pointSizeScale.toFixed(1) + 'x';
+  if (atState.setPointSizeScale) atState.setPointSizeScale(atState.pointSizeScale);
+});
+rngAtCamSize.addEventListener('input', () => {
+  atState.camSizeScale = parseFloat(rngAtCamSize.value);
+  valAtCamSize.textContent = atState.camSizeScale.toFixed(1) + 'x';
+  if (atState.setCameraSizeScale) atState.setCameraSizeScale(atState.camSizeScale);
+});
 
 function loadTile(tile) {
   if (!tile || tile.status !== 'ready' || !tile.lodMetaUrl) return;
@@ -611,6 +758,13 @@ function fitToLoadedBounds() {
       wMax.max(aabb.max);
       found = true;
     }
+  }
+
+  if (!found && atState.bound) {
+    const aabb = rawBoundToWorldAABB(atState.bound);
+    wMin.min(aabb.min);
+    wMax.max(aabb.max);
+    found = true;
   }
 
   if (!found && currentSnapshot) {
@@ -1331,6 +1485,27 @@ async function scanLocalDirectory() {
     };
     liveDot.classList.remove('offline');
     applySnapshot(snap);
+
+    if (!atState.source) {
+      const detected = await detectLocalAtSources(localRootHandle);
+      if (detected) {
+        atState.source = detected;
+        atControlsRow.style.display = 'block';
+        btnAtLoadManual.style.display = atState.loaded ? 'none' : 'inline-block';
+      }
+    }
+    if (
+      snap.summary.ready === 0 &&
+      snap.summary.exporting === 0 &&
+      atState.source &&
+      !atState.loaded &&
+      !atState.loading &&
+      atState.promptedForDir !== snap.dir
+    ) {
+      atState.promptedForDir = snap.dir;
+      atSourceLabel.textContent = atState.source.label;
+      atPromptModal.classList.add('show');
+    }
   } catch (err) {
     console.error('Local directory scan error:', err);
   } finally {
@@ -1356,6 +1531,8 @@ async function pickLocalFolder() {
       localScanTimer = null;
     }
 
+    clearAtScene();
+    atState.promptedForDir = null;
     localRootHandle = handle;
     document.body.classList.add('local-fs-active');
     welcomeModal.classList.remove('show');
@@ -1509,6 +1686,7 @@ const chkHidpi = document.getElementById('chk-hidpi');
 chkHidpi.addEventListener('change', () => {
   app.graphicsDevice.maxPixelRatio = chkHidpi.checked ? Math.min(2, window.devicePixelRatio || 1) : 1;
   app.resizeCanvas();
+  if (atState.setPointSizeScale) atState.setPointSizeScale(atState.pointSizeScale);
 });
 
 const rngBudget = document.getElementById('rng-budget');

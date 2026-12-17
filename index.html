@@ -63,6 +63,18 @@
     </div>
   </div>
 
+  <div id="at-prompt-modal">
+    <div class="welcome-card at-card">
+      <h2 data-i18n="atPromptTitle">未检测到 SOG 分块</h2>
+      <p data-i18n="atPromptDesc">当前目录没有 SOG Tile，检测到点云与空三数据，是否加载预览？</p>
+      <div id="at-source-label" class="welcome-examples"></div>
+      <div class="at-actions">
+        <button id="btn-at-confirm" class="big-btn" data-i18n="atPromptConfirm">加载点云 + 空三</button>
+        <button id="btn-at-cancel" class="btn at-cancel-btn" data-i18n="atPromptCancel">暂不加载</button>
+      </div>
+    </div>
+  </div>
+
   <div id="engine-banner" data-i18n="engineLoading">正在加载 PlayCanvas 3DGS 引擎...</div>
 
   <div id="sidebar">
@@ -134,6 +146,23 @@
       <div class="control-row">
         <span><span data-i18n="moveSpeed">移动速度:</span> <strong id="val-move-speed">1.0x</strong></span>
         <input id="rng-move-speed" type="range" min="0.2" max="5" step="0.2" value="1" />
+      </div>
+      <div id="at-controls-row" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--panel-border);">
+        <div class="control-row">
+          <label><input id="chk-at-points" type="checkbox" checked /> <span data-i18n="atPointsLabel">空三点云</span></label>
+          <label><input id="chk-at-cameras" type="checkbox" checked /> <span data-i18n="atCamerasLabel">空三相机</span></label>
+          <button id="btn-at-load-manual" class="mini-btn" data-i18n="atLoadBtn">加载空三</button>
+        </div>
+        <div id="at-sliders-wrap" style="display:none;">
+          <div class="control-row">
+            <span><span data-i18n="atPointSizeLabel">点云大小:</span> <strong id="val-at-point-size">1.0x</strong></span>
+            <input id="rng-at-point-size" type="range" min="0.2" max="4" step="0.1" value="1" />
+          </div>
+          <div class="control-row">
+            <span><span data-i18n="atCamSizeLabel">相机大小:</span> <strong id="val-at-cam-size">1.0x</strong></span>
+            <input id="rng-at-cam-size" type="range" min="0.2" max="5" step="0.1" value="1" />
+          </div>
+        </div>
       </div>
     </div>
 

@@ -476,7 +476,8 @@ body.sidebar-collapsed #hud {
   100% { transform: scale(1.6); opacity: 0; }
 }
 
-#welcome-modal {
+#welcome-modal,
+#at-prompt-modal {
   position: fixed;
   inset: 0;
   z-index: 40;
@@ -486,8 +487,21 @@ body.sidebar-collapsed #hud {
   background: rgba(7, 10, 16, 0.72);
   backdrop-filter: blur(8px);
 }
-#welcome-modal.show {
+#welcome-modal.show,
+#at-prompt-modal.show {
   display: flex;
+}
+.at-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.at-cancel-btn {
+  padding: 10px 18px;
+  font-size: 13px;
+  border-radius: 8px;
 }
 .welcome-card {
   position: relative;
