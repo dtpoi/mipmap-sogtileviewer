@@ -519,6 +519,87 @@ let splatBudgetMillions = 6;
 
 const loadedTiles = new Map();
 
+const skyControlRow = document.getElementById('sky-control-row');
+const chkSky = document.getElementById('chk-sky');
+const skyState = {
+  url: null,
+  fileHandle: null,
+  entity: null,
+  asset: null,
+  loading: false,
+  loaded: false,
+};
+
+function clearSky() {
+  if (skyState.entity) {
+    skyState.entity.destroy();
+    skyState.entity = null;
+  }
+  if (skyState.asset) {
+    app.assets.remove(skyState.asset);
+    skyState.asset.unload();
+    skyState.asset = null;
+  }
+  skyState.url = null;
+  skyState.fileHandle = null;
+  skyState.loading = false;
+  skyState.loaded = false;
+  skyControlRow.style.display = 'none';
+}
+
+function loadSky(skyUrl) {
+  if (!skyUrl || skyState.loading || (skyState.loaded && skyState.url === skyUrl)) return;
+  if (skyState.entity || skyState.asset) {
+    const keepHandle = skyState.fileHandle;
+    clearSky();
+    skyState.fileHandle = keepHandle;
+  }
+  skyState.url = skyUrl;
+  skyState.loading = true;
+  skyControlRow.style.display = 'flex';
+
+  const asset = new pc.Asset('gsplat_sky_ply', 'gsplat', {
+    url: skyUrl,
+    filename: 'sky.ply',
+  });
+  skyState.asset = asset;
+
+  asset.on('load', () => {
+    if (skyState.asset !== asset) {
+      app.assets.remove(asset);
+      asset.unload();
+      return;
+    }
+    const entity = new pc.Entity('sky_ply');
+    entity.addComponent('gsplat', {
+      asset: asset,
+      unified: true,
+    });
+    entity.enabled = chkSky.checked;
+    sceneRoot.addChild(entity);
+    skyState.entity = entity;
+    skyState.loading = false;
+    skyState.loaded = true;
+    showToast(t('toastSkyLoaded'), 2500);
+  });
+
+  asset.on('error', (err) => {
+    console.warn('Failed to load sky.ply:', err);
+    if (skyState.asset === asset) {
+      skyState.loading = false;
+      skyState.loaded = false;
+      skyState.asset = null;
+    }
+  });
+
+  app.assets.add(asset);
+  app.assets.load(asset);
+}
+
+chkSky.addEventListener('change', () => {
+  if (skyState.entity) skyState.entity.enabled = chkSky.checked;
+});
+
 const atPromptModal = document.getElementById('at-prompt-modal');
 const atSourceLabel = document.getElementById('at-source-label');
 const atControlsRow = document.getElementById('at-controls-row');
@@ -1139,9 +1220,14 @@ function applySnapshot(snap) {
   const isDirChanged = currentSnapshot && currentSnapshot.dir !== snap.dir;
   if (isDirChanged) {
     clearAllLoadedTiles();
+    clearSky();
     knownReadySet.clear();
   }
   currentSnapshot = snap;
+
+  if (snap.skyUrl && !skyState.loaded && !skyState.loading) {
+    loadSky(snap.skyUrl);
+  }
 
   if (document.activeElement !== dirInput) {
     dirInput.value = snap.dir || '';
@@ -1259,6 +1345,19 @@ if ('serviceWorker' in navigator) {
     const msg = ev.data;
     const port = ev.ports && ev.ports[0];
     if (!msg || msg.type !== 'READ_LOCAL_TILE' || !port) return;
+    if (msg.relPath === '__sky__/sky.ply') {
+      if (!skyState.fileHandle) {
+        port.postMessage({ ok: false, status: 404, error: 'sky.ply not found' });
+        return;
+      }
+      try {
+        const file = await skyState.fileHandle.getFile();
+        port.postMessage({ ok: true, file, mime: 'application/octet-stream' });
+      } catch {
+        port.postMessage({ ok: false, status: 404, error: 'Not Found' });
+      }
+      return;
+    }
     if (!localSogDirHandle) {
       port.postMessage({ ok: false, status: 404, error: 'No local folder selected' });
       return;
@@ -1452,12 +1551,26 @@ async function scanLocalDirectory() {
     }
 
     const plySet = new Set();
+    let foundSkyHandle = null;
     if (plyDir) {
       try {
-        for await (const [name] of plyDir.entries()) {
+        for await (const [name, handle] of plyDir.entries()) {
+          if (handle.kind === 'file' && name.toLowerCase() === 'sky.ply') {
+            foundSkyHandle = handle;
+            continue;
+          }
           plySet.add(name.replace(/\.ply$/i, ''));
         }
       } catch {}
+    }
+    if (!foundSkyHandle && sogDir) {
+      try { foundSkyHandle = await sogDir.getFileHandle('sky.ply'); } catch {}
+    }
+    if (!foundSkyHandle && localRootHandle) {
+      try { foundSkyHandle = await localRootHandle.getFileHandle('sky.ply'); } catch {}
+    }
+    if (foundSkyHandle) {
+      skyState.fileHandle = foundSkyHandle;
     }
 
     const tiles = [];
@@ -1471,6 +1584,7 @@ async function scanLocalDirectory() {
       dir: 'local://' + label,
       dirExists: Boolean(sogDir),
       tilesJsonPath: tilesJson ? 'task/tiles.json' : null,
+      skyUrl: foundSkyHandle ? '/__local_tiles__/__sky__/sky.ply' : null,
       updatedAt: new Date().toISOString(),
       summary: {
         total: tiles.length,
@@ -1532,6 +1646,7 @@ async function pickLocalFolder() {
     }
 
     clearAtScene();
+    clearSky();
     atState.promptedForDir = null;
     localRootHandle = handle;
     document.body.classList.add('local-fs-active');

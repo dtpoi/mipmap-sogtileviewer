@@ -226,15 +226,23 @@ function scanAll() {
 
   const plyDir = path.resolve(tileRootDir, '..', 'model-gs-ply');
   const plySet = new Set();
+  let skyFilePath = null;
   if (fs.existsSync(plyDir)) {
     try {
       for (const entry of fs.readdirSync(plyDir, { withFileTypes: true })) {
+        if (entry.isFile() && entry.name.toLowerCase() === 'sky.ply') {
+          skyFilePath = path.join(plyDir, entry.name);
+          continue;
+        }
         const baseName = entry.name.replace(/\.ply$/i, '');
         plySet.add(baseName);
       }
     } catch {
 
     }
+  }
+  if (!skyFilePath && fs.existsSync(path.join(tileRootDir, 'sky.ply'))) {
+    skyFilePath = path.join(tileRootDir, 'sky.ply');
   }
 
   const tiles = orderedNames.map((name) => {
@@ -257,6 +265,8 @@ function scanAll() {
     dir: tileRootDir,
     dirExists: exists,
     tilesJsonPath: tilesJsonInfo?.path || null,
+    skyUrl: skyFilePath ? '/sky.ply' : null,
+    skyFilePath,
     updatedAt: new Date().toISOString(),
     summary,
     tiles,
@@ -388,6 +398,17 @@ const server = http.createServer((req, res) => {
     req.on('close', () => {
       sseClients.delete(res);
     });
+    return;
+  }
+
+  if (pathname === '/sky.ply' && req.method === 'GET') {
+    const snap = scanAll();
+    if (!snap.skyFilePath) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
+      return;
+    }
+    serveFile(res, snap.skyFilePath, 'no-cache');
     return;
   }
 
